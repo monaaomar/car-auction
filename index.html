@@ -1,0 +1,212 @@
+<!DOCTYPE html><html><head><meta name="x-poe-datastore-behavior" content="local_only"><meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://code.jquery.com https://unpkg.com https://d3js.org https://threejs.org https://cdn.plot.ly https://stackpath.bootstrapcdn.com https://maps.googleapis.com https://cdn.tailwindcss.com https://ajax.googleapis.com https://kit.fontawesome.com https://cdn.datatables.net https://maxcdn.bootstrapcdn.com https://code.highcharts.com https://tako-static-assets-production.s3.amazonaws.com https://www.youtube.com https://fonts.googleapis.com https://fonts.gstatic.com https://pfst.cf2.poecdn.net https://puc.poecdn.net https://i.imgur.com https://wikimedia.org https://*.icons8.com https://*.giphy.com https://picsum.photos https://images.unsplash.com; frame-src 'self' https://www.youtube.com https://trytako.com; child-src 'self'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests; block-all-mixed-content;">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Company Car Auction</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-100 p-6">
+
+<div class="max-w-6xl mx-auto">
+
+<h1 class="text-3xl font-bold text-center mb-8">
+Company Car Auction
+</h1>
+
+<!-- ADMIN LOGIN -->
+<div class="bg-white p-6 rounded-xl shadow mb-8">
+    <h2 class="text-lg font-semibold mb-4">Admin Panel</h2>
+
+    <input id="adminCode" type="password" placeholder="Enter Admin Code" class="border p-2 rounded w-full mb-3">
+
+    <button onclick="unlockAdmin()" class="bg-blue-600 text-white px-4 py-2 rounded w-full">
+        Unlock Admin
+    </button>
+
+    <div id="adminPanel" class="hidden mt-6">
+
+        <input id="carTitle" placeholder="Car Title" class="border p-2 rounded w-full mb-2">
+
+        <input id="startingPrice" type="number" placeholder="Starting Price (EGP)" class="border p-2 rounded w-full mb-2">
+
+        <textarea id="carDescription" placeholder="Car Description" class="border p-2 rounded w-full mb-2"></textarea>
+
+        <input id="carImage" type="file" accept="image/*" class="mb-3">
+
+        <button onclick="addCar()" class="bg-green-600 text-white px-4 py-2 rounded w-full mb-4">
+            Upload Car
+        </button>
+
+        <div id="adminCars"></div>
+
+    </div>
+</div>
+
+<!-- USER VIEW -->
+<div id="carContainer" class="grid md:grid-cols-2 gap-6"></div>
+
+</div>
+
+<script>
+
+const ADMIN_PASSWORD = "ADMIN123";
+let cars = [];
+
+function unlockAdmin() {
+    if(document.getElementById("adminCode").value === ADMIN_PASSWORD) {
+        document.getElementById("adminPanel").classList.remove("hidden");
+        renderAdminCars();
+    } else {
+        alert("Incorrect admin code");
+    }
+}
+
+function addCar() {
+    const title = carTitle.value;
+    const price = parseFloat(startingPrice.value);
+    const desc = carDescription.value;
+    const imageFile = carImage.files[0];
+
+    if(!title || !price || !desc || !imageFile) {
+        alert("Please complete all fields.");
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        cars.push({
+            id: Date.now(),
+            title,
+            description: desc,
+            image: e.target.result,
+            highestBid: price,
+            bids: []
+        });
+
+        renderCars();
+        renderAdminCars();
+    };
+    reader.readAsDataURL(imageFile);
+
+    carTitle.value = "";
+    startingPrice.value = "";
+    carDescription.value = "";
+    carImage.value = "";
+}
+
+function placeBid(id) {
+    const name = document.getElementById(`name-${id}`).value;
+    const emp = document.getElementById(`emp-${id}`).value;
+    const bid = parseFloat(document.getElementById(`bid-${id}`).value);
+
+    if(!name || !emp || !bid) {
+        alert("Fill all fields");
+        return;
+    }
+
+    const car = cars.find(c => c.id === id);
+
+    car.bids.push({
+        name,
+        emp,
+        amount: bid,
+        time: new Date().toLocaleString()
+    });
+
+    alert("Bid submitted successfully.");
+}
+
+function manuallyUpdateBid(id) {
+    const newBid = parseFloat(document.getElementById(`manual-${id}`).value);
+    if(!newBid) return;
+
+    const car = cars.find(c => c.id === id);
+    car.highestBid = newBid;
+
+    renderCars();
+}
+
+function viewBids(id) {
+    const car = cars.find(c => c.id === id);
+    let message = "Full Bid History:\n\n";
+
+    if(car.bids.length === 0) {
+        message += "No bids yet.";
+    } else {
+        car.bids.forEach(b => {
+            message += `Name: ${b.name}\nEmployee ID: ${b.emp}\nAmount: EGP ${b.amount}\nTime: ${b.time}\n\n`;
+        });
+    }
+
+    alert(message);
+}
+
+function renderCars() {
+    const container = document.getElementById("carContainer");
+    container.innerHTML = "";
+
+    cars.forEach(car => {
+        container.innerHTML += `
+        <div class="bg-white rounded-xl shadow overflow-hidden">
+            <img src="${car.image}" class="w-full h-56 object-cover">
+            <div class="p-4">
+                <h3 class="text-xl font-bold">${car.title}</h3>
+                <p class="text-gray-600 mb-2">${car.description}</p>
+                <p class="text-green-600 font-semibold mb-4">
+                    Highest Bid: EGP ${car.highestBid.toLocaleString()}
+                </p>
+
+                <input id="name-${car.id}"
+                    placeholder="Your Name"
+                    class="border p-2 rounded w-full mb-2">
+
+                <input id="emp-${car.id}"
+                    placeholder="Employee ID"
+                    class="border p-2 rounded w-full mb-2">
+
+                <input id="bid-${car.id}"
+                    type="number"
+                    placeholder="Your Bid (EGP)"
+                    class="border p-2 rounded w-full mb-2">
+
+                <button onclick="placeBid(${car.id})"
+                    class="bg-blue-600 text-white px-4 py-2 rounded w-full">
+                    Submit Bid
+                </button>
+            </div>
+        </div>
+        `;
+    });
+}
+
+function renderAdminCars() {
+    const container = document.getElementById("adminCars");
+    container.innerHTML = "<h3 class='font-semibold mb-2'>Manage Bids</h3>";
+
+    cars.forEach(car => {
+        container.innerHTML += `
+        <div class="border p-3 rounded mb-3">
+            <p class="font-semibold">${car.title}</p>
+            <button onclick="viewBids(${car.id})"
+                class="bg-gray-700 text-white px-3 py-1 rounded mr-2">
+                View All Bids
+            </button>
+
+            <input id="manual-${car.id}"
+                type="number"
+                placeholder="Set New Highest Bid"
+                class="border p-1 rounded">
+
+            <button onclick="manuallyUpdateBid(${car.id})"
+                class="bg-green-600 text-white px-3 py-1 rounded">
+                Update
+            </button>
+        </div>
+        `;
+    });
+}
+
+</script>
+
+
+</body></html>
